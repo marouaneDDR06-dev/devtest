@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}Resurrect — Classic Films Reimagined{% endblock %}
+
+{% block content %}
+
+<!-- Hero -->
+{% if featured %}
+<section class="hero">
+  {% if featured.backdrop_path %}
+  <img class="hero__img"
+       src="https://image.tmdb.org/t/p/w1280{{ featured.backdrop_path }}"
+       alt="{{ featured.title }}">
+  {% else %}
+  <img class="hero__img"
+       src="https://image.tmdb.org/t/p/w500{{ featured.poster_path }}"
+       alt="{{ featured.title }}">
+  {% endif %}
+  <div class="hero__overlay"></div>
+  <div class="hero__content">
+    <div class="hero__title">{{ featured.title }}</div>
+    <div class="hero__year">{{ featured.release_year }}</div>
+    <div class="hero__overview">{{ featured.overview }}</div>
+    <a href="/film/{{ featured.tmdb_id }}" class="hero__btn">View film</a>
+  </div>
+</section>
+{% endif %}
+
+<!-- Rows -->
+<div class="rows" id="rows-container">
+  {% for row in rows %}
+  <section class="row" id="row-{{ row.slug }}">
+    <div class="row__header">
+      <span class="row__title">{{ row.label }}</span>
+      <a href="/category/{{ row.slug }}" class="row__see-all">See all ›</a>
+    </div>
+    <div class="row__track" id="track-{{ row.slug }}">
+      <div class="row__loading" style="color:#888;font-size:.85rem;padding:.5rem">Loading…</div>
+    </div>
+  </section>
+  {% endfor %}
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Load each row via JSON API after the page renders
+const rows = {{ row_slugs | tojson }};
+
+async function loadRow(slug) {
+  try {
+    const res  = await fetch(`/api/row/${slug}`);
+    const data = await res.json();
+    const track = document.getElementById(`track-${slug}`);
+    if (!track) return;
+    track.innerHTML = '';
+    if (!data.films || data.films.length === 0) {
+      track.innerHTML = '<span style="color:#666;font-size:.8rem;padding:.5rem">No films found.</span>';
+      return;
+    }
+    data.films.forEach(film => {
+      const card = document.createElement('a');
+      card.href = `/film/${film.tmdb_id}`;
+      card.className = 'card';
+      const posterURL = film.poster_path
+        ? `https://image.tmdb.org/t/p/w342${film.poster_path}`
+        : null;
+      card.innerHTML = posterURL
+        ? `<img class="card__poster" src="${posterURL}" alt="${film.title}" loading="lazy">
+           <div class="card__info">
+             <div class="card__title">${film.title}</div>
+             <div class="card__year">${film.release_year || ''}</div>
+           </div>`
+        : `<div class="card__poster--placeholder">${film.title}</div>
+           <div class="card__info">
+             <div class="card__title">${film.title}</div>
+             <div class="card__year">${film.release_year || ''}</div>
+           </div>`;
+      track.appendChild(card);
+    });
+  } catch(e) {
+    console.warn(`Failed to load row ${slug}`, e);
+  }
+}
+
+// Load all rows — stagger slightly so the first rows appear fast
+rows.forEach((slug, i) => {
+  setTimeout(() => loadRow(slug), i * 80);
+});
+</script>
+{% endblock %}

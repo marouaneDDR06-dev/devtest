@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Search — Resurrect{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>{% if query %}Results for "{{ query }}"{% else %}Search{% endif %}</h1>
+  <p>{{ total }} film{{ 's' if total != 1 else '' }} found</p>
+</div>
+
+<!-- Filters -->
+<form class="search-filters" action="/search" method="get">
+  <input type="hidden" name="q" value="{{ query | default('') }}">
+  <select name="genre">
+    <option value="">All genres</option>
+    {% for g in genres %}
+    <option value="{{ g }}" {% if g == selected_genre %}selected{% endif %}>{{ g }}</option>
+    {% endfor %}
+  </select>
+  <input type="number" name="year_from" placeholder="Year from"
+         value="{{ year_from | default('') }}" min="1888" max="1999" style="width:110px">
+  <input type="number" name="year_to"   placeholder="Year to"
+         value="{{ year_to   | default('') }}" min="1888" max="1999" style="width:100px">
+  <button type="submit">Filter</button>
+  {% if query or selected_genre or year_from or year_to %}
+  <a href="/search" style="font-size:.85rem;color:#aaa;align-self:center">Clear</a>
+  {% endif %}
+</form>
+
+<div class="film-grid">
+  {% for film in films %}
+  <a href="/film/{{ film.tmdb_id }}" class="card">
+    {% if film.poster_path %}
+    <img class="card__poster"
+         src="https://image.tmdb.org/t/p/w342{{ film.poster_path }}"
+         alt="{{ film.title }}" loading="lazy">
+    {% else %}
+    <div class="card__poster--placeholder">{{ film.title }}</div>
+    {% endif %}
+    <div class="card__info">
+      <div class="card__title">{{ film.title }}</div>
+      <div class="card__year">{{ film.release_year }}</div>
+    </div>
+  </a>
+  {% else %}
+  <p style="color:#666;padding:1rem">No films found. Try a different search.</p>
+  {% endfor %}
+</div>
+
+<!-- Pagination -->
+{% if total > per_page %}
+<div class="pagination">
+  {% if page > 1 %}
+  <a href="/search?q={{ query | default('') }}&genre={{ selected_genre | default('') }}&year_from={{ year_from | default('') }}&year_to={{ year_to | default('') }}&page={{ page - 1 }}">← Previous</a>
+  {% endif %}
+  <span>Page {{ page }} of {{ total_pages }}</span>
+  {% if page < total_pages %}
+  <a href="/search?q={{ query | default('') }}&genre={{ selected_genre | default('') }}&year_from={{ year_from | default('') }}&year_to={{ year_to | default('') }}&page={{ page + 1 }}">Next →</a>
+  {% endif %}
+</div>
+{% endif %}
+
+{% endblock %}

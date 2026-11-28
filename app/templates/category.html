@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}{{ label }} — Resurrect{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>{{ label }}</h1>
+  <p>{{ total }} film{{ 's' if total != 1 else '' }}</p>
+</div>
+
+<div class="film-grid">
+  {% for film in films %}
+  <a href="/film/{{ film.tmdb_id }}" class="card">
+    {% if film.poster_path %}
+    <img class="card__poster"
+         src="https://image.tmdb.org/t/p/w342{{ film.poster_path }}"
+         alt="{{ film.title }}" loading="lazy">
+    {% else %}
+    <div class="card__poster--placeholder">{{ film.title }}</div>
+    {% endif %}
+    <div class="card__info">
+      <div class="card__title">{{ film.title }}</div>
+      <div class="card__year">{{ film.release_year }}</div>
+    </div>
+  </a>
+  {% else %}
+  <p style="color:#666;padding:1rem">No films in this category yet.</p>
+  {% endfor %}
+</div>
+
+{% if total > per_page %}
+<div class="pagination">
+  {% if page > 1 %}
+  <a href="/category/{{ slug }}?page={{ page - 1 }}">← Previous</a>
+  {% endif %}
+  <span>Page {{ page }} of {{ total_pages }}</span>
+  {% if page < total_pages %}
+  <a href="/category/{{ slug }}?page={{ page + 1 }}">Next →</a>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

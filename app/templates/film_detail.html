@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block title %}{{ film.title }} ({{ film.release_year }}) — Resurrect{% endblock %}
+
+{% block content %}
+
+<!-- Hero backdrop -->
+<div class="detail-hero">
+  {% if film.backdrop_path %}
+  <img class="detail-hero__img"
+       src="https://image.tmdb.org/t/p/w1280{{ film.backdrop_path }}"
+       alt="{{ film.title }}">
+  {% elif film.poster_path %}
+  <img class="detail-hero__img"
+       src="https://image.tmdb.org/t/p/w500{{ film.poster_path }}"
+       alt="{{ film.title }}" style="object-position:center top">
+  {% endif %}
+  <div class="detail-hero__overlay"></div>
+</div>
+
+<div class="detail-body">
+
+  <!-- Poster -->
+  <div class="detail-poster">
+    {% if film.poster_path %}
+    <img src="https://image.tmdb.org/t/p/w500{{ film.poster_path }}" alt="{{ film.title }}">
+    {% else %}
+    <div style="background:#1f1f1f;aspect-ratio:2/3;display:flex;align-items:center;
+                justify-content:center;color:#666;font-size:.8rem;padding:.5rem;text-align:center">
+      No poster
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Info -->
+  <div class="detail-info">
+    <h1 class="detail-title">{{ film.title }}</h1>
+    {% if film.original_title and film.original_title != film.title %}
+    <div style="color:#888;font-size:.85rem;margin-top:.2rem">
+      Original title: {{ film.original_title }}
+    </div>
+    {% endif %}
+
+    <div class="detail-meta">
+      <span>{{ film.release_year or '—' }}</span>
+      {% if film.runtime %}<span>{{ film.runtime }} min</span>{% endif %}
+      <span class="score-badge">★ {{ film.vote_average }}</span>
+      <span style="color:#888">{{ film.vote_count | int | format_number }} votes</span>
+    </div>
+
+    <!-- Genres -->
+    {% if film.genres %}
+    <div class="detail-section">
+      <div class="tag-list">
+        {% for g in film.genres %}
+        <a href="/category/genre-{{ g.name | lower | replace(' ', '-') }}" class="tag">{{ g.name }}</a>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Overview -->
+    {% if film.overview %}
+    <p class="detail-overview">{{ film.overview }}</p>
+    {% endif %}
+
+    <!-- Director -->
+    {% if film.director %}
+    <div class="detail-section">
+      <h3>Director</h3>
+      <p>{{ film.director }}</p>
+    </div>
+    {% endif %}
+
+    <!-- Cast -->
+    {% if film.cast_top15 %}
+    <div class="detail-section">
+      <h3>Cast</h3>
+      <div class="cast-grid">
+        {% for person in film.cast_top15 %}
+        <div class="cast-item">
+          <div class="cast-item__name">{{ person.name }}</div>
+          {% if person.character %}
+          <div class="cast-item__char">{{ person.character }}</div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Key crew -->
+    {% if film.crew_key %}
+    <div class="detail-section">
+      <h3>Key crew</h3>
+      <div class="cast-grid">
+        {% for person in film.crew_key %}
+        <div class="cast-item">
+          <div class="cast-item__name">{{ person.name }}</div>
+          <div class="cast-item__char">{{ person.job }}</div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Keywords -->
+    {% if film.keywords %}
+    <div class="detail-section">
+      <h3>Keywords</h3>
+      <div class="tag-list">
+        {% for kw in film.keywords[:20] %}
+        <span class="tag">{{ kw.name }}</span>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Budget / Revenue -->
+    <div class="detail-section">
+      <h3>Box office</h3>
+      <p style="font-size:.85rem;color:#aaa">
+        Budget: {% if film.budget and film.budget > 0 %}${{ "{:,}".format(film.budget) }}{% else %}not available{% endif %} &nbsp;|&nbsp;
+        Revenue: {% if film.revenue and film.revenue > 0 %}${{ "{:,}".format(film.revenue) }}{% else %}not available{% endif %}
+      </p>
+    </div>
+
+  </div><!-- /detail-info -->
+</div><!-- /detail-body -->
+
+{% endblock %}
