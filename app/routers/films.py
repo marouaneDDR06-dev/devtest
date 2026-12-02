@@ -37,6 +37,7 @@ def _format_number(value):
         return value
 
 _jinja_env.filters["format_number"] = _format_number
+_jinja_env.filters["fromjson"] = _json.loads
 
 templates = Jinja2Templates(env=_jinja_env)
 
@@ -198,10 +199,92 @@ async def film_detail(request: Request, tmdb_id: int):
             "<h2 style='color:white;padding:4rem'>Film not found.</h2>",
             status_code=404,
         )
+    film = result.data[0]
+
+    extras_result = (
+        supabase_public.table("film_extras")
+        .select("*")
+        .eq("tmdb_id", tmdb_id)
+        .limit(1)
+        .execute()
+    )
+    extras = extras_result.data[0] if extras_result.data else None
+
+    # comments + reactions (only for the 5 Kit films)
+    KIT_FILMS = {278, 238, 424, 680, 769,
+                 240, 289, 197, 550, 539, 207, 599, 10515, 601, 213, 78, 106, 11216}
+    comments  = []
+    reactions = {}
+    if tmdb_id in KIT_FILMS:
+        cr = supabase_public.table("comments").select("author,body,created_at")\
+             .eq("tmdb_id", tmdb_id).order("created_at", desc=False).execute()
+        comments = cr.data or []
+        rr = supabase_public.table("reactions").select("reaction,count")\
+             .eq("tmdb_id", tmdb_id).execute()
+        reactions = {r["reaction"]: r["count"] for r in (rr.data or [])}
+
+    # ── Resurrection Score (improved) ──────────────────────────────────────────
+    import math
+
+    # Quality: vote_average already 0-10, normalise to 0-100.
+    # Credibility boost: log10(vote_count) normalised against 1M votes ceiling.
+    # Result: a film with 8.5/10 and 500k votes → ~92; with 6.5/10 and 1k votes → ~55
+    quality_score = 0
+    if film.get("vote_average") and film.get("vote_count"):
+        avg   = float(film["vote_average"])
+        votes = int(film["vote_count"])
+        # credibility weight: 0.6 at 500 votes, 1.0 at 1M votes
+        cred  = min(math.log10(max(votes, 10)) / 6.0, 1.0)
+        quality_score = round(((avg / 10) * 0.7 + cred * 0.3) * 100, 1)
+
+    # Age: older = more potential for a fresh remake.
+    # 25 years old → 50 pts; 60+ years old → 100 pts (capped)
+    age_score = 0
+    if film.get("release_year"):
+        age = 2025 - int(film["release_year"])
+        age_score = round(min(age / 60.0, 1.0) * 100, 1)
+
+    # Theme modernity: stored as overlap with modern genres/keywords baseline (0-100)
+    theme_score = 0
+    if extras and extras.get("cast_suggestions") and isinstance(extras["cast_suggestions"], dict):
+        raw_theme = extras["cast_suggestions"].get("theme_score", 0)
+        # Scale up: raw overlap rarely exceeds 40%, remap 0-40 → 0-100
+        theme_score = round(min(raw_theme / 40.0, 1.0) * 100, 1)
+        actors = extras["cast_suggestions"].get("actors", [])
+    else:
+        actors = []
+
+    # get user from cookie
+    def _user(r):
+        raw = r.cookies.get("user")
+        if not raw: return None
+        try: return __import__("json").loads(raw)
+        except: return None
+    user = _user(request)
+
+    # intentions for co-creation wall
+    try:
+        int_r = supabase_public.table("intentions").select("*")\
+                .eq("tmdb_id", tmdb_id).order("created_at", desc=True).execute()
+        intentions = int_r.data or []
+    except Exception:
+        intentions = []
+
     return templates.TemplateResponse(
         request,
         "film_detail.html",
-        {"film": result.data[0]},
+        {
+            "film":           film,
+            "extras":         extras,
+            "actors":         actors,
+            "quality_score":  quality_score,
+            "age_score":      age_score,
+            "theme_score":    theme_score,
+            "comments":       comments,
+            "reactions":      reactions,
+            "user":           user,
+            "intentions":     intentions,
+        },
     )
 
 
